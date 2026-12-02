@@ -8,15 +8,27 @@ import {
 } from "lucide-react";
 import "./style.css";
 
-const API = import.meta.env.VITE_API_URL || "http://localhost:8000/api";
+const DEFAULT_API_URL = import.meta.env.PROD
+  ? "https://continuityai-api.onrender.com/api"
+  : "http://localhost:8000/api";
+const API = (import.meta.env.VITE_API_URL || DEFAULT_API_URL).trim().replace(/\/+$/, "");
 
 // Bound every API request so a sleeping or unreachable backend cannot leave the UI
 // on the connection screen forever. The user gets a visible error and can retry.
 async function fetchWithTimeout(url, options = {}, timeoutMs = 45000) {
   const controller = new AbortController();
-  const timer = window.setTimeout(() => controller.abort(), timeoutMs);
+  let timedOut = false;
+  const timer = window.setTimeout(() => {
+    timedOut = true;
+    controller.abort();
+  }, timeoutMs);
   try {
     return await fetch(url, { ...options, signal: controller.signal });
+  } catch (error) {
+    if (timedOut) {
+      throw new Error(`API request timed out after ${Math.ceil(timeoutMs / 1000)} seconds.`);
+    }
+    throw error;
   } finally {
     window.clearTimeout(timer);
   }
@@ -611,7 +623,7 @@ function App() {
     );
   }
 
-  if (!authChecked || (error && !authToken && !sharedHandover)) return <div className="auth-screen"><div className="auth-card"><div className="brand-mark"><BrainCircuit size={24}/></div><h1>ContinuityAI</h1><p>{error || "Connecting to your project workspace…"}</p>{error && <><p className="brand-disclaimer">The API did not respond in time. It may be waking up or unavailable.</p><button type="button" className="primary-button" onClick={() => window.location.reload()}>Retry connection</button></>}</div></div>;
+  if (!authChecked || (error && !authToken && !sharedHandover)) return <div className="auth-screen"><div className="auth-card"><div className="brand-mark"><BrainCircuit size={24}/></div><h1>ContinuityAI</h1><p>{error || "Connecting to your project workspace…"}</p>{error && <><p className="brand-disclaimer">Check that the API service is running and that VITE_API_URL points to its /api endpoint. You can retry after the service is available.</p><button type="button" className="primary-button" onClick={() => window.location.reload()}>Retry connection</button></>}</div></div>;
   if (authEnabled && !authToken) return (
     <div className="auth-screen">
       <section className="auth-card">
