@@ -38,3 +38,7 @@ jobs:
       - name: Build frontend
         run: npm run build
         working-directory: frontend
+
+      - name: Verify production API fallback is embedded
+        run: grep -R -q "https://continuityai-api.onrender.com/api" dist/assets
+        working-directory: frontend
