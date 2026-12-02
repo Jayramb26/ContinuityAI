@@ -145,6 +145,8 @@ Never commit a real API key. The backend only accepts LLM candidates whose evide
 
 A starter `render.yaml` Blueprint is included. In Render, choose **New → Blueprint**, connect this public GitHub repository, and deploy the two services described in the Blueprint. Render will show the actual public frontend and API URLs after deployment. The URLs in the Blueprint are suggested service names, not proof that a deployment exists.
 
+The static frontend reads `VITE_API_URL` at build time. The Blueprint sets it to `https://continuityai-api.onrender.com/api`; if you deploy the frontend manually, set the same variable before building. A production build also falls back to that API URL when the variable is omitted, while local development falls back to `http://localhost:8000/api`. Never configure a public frontend to call `localhost`.
+
 After deployment:
 1. Confirm the API health endpoint returns status `ok`.
 2. Open the frontend in a private/incognito window.
