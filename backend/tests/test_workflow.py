@@ -131,6 +131,50 @@ def test_pdf_and_docx_ingestion(client):
     assert any(item["owner"] == "Mira" and item["due_date"] == "2026-11-25" for item in project["items"])
 
 
+
+def test_markdown_upload_preserves_evidence_and_requires_human_approval(client):
+    project_id = create_project(client)
+    source = (
+        "# Sprint planning\\n\\n"
+        "Decision: We agreed to use SQLite for the local MVP database.\\n"
+        "Task: Assigned to Mira, complete the upload regression tests by 2026-12-12.\\n"
+    )
+    uploaded = client.post(
+        f"/api/projects/{project_id}/upload",
+        files={"file": ("sprint-notes.md", source.encode(), "text/markdown")},
+    )
+    assert uploaded.status_code == 200, uploaded.text
+    assert uploaded.json()["document"]["filename"] == "sprint-notes.md"
+    assert uploaded.json()["extraction_mode"] == "rule_based"
+
+    project = client.get(f"/api/projects/{project_id}").json()
+    decision = next(item for item in project["items"] if item["category"] == "decision")
+    task = next(item for item in project["items"] if item["category"] == "task")
+    assert decision["evidence"] in source
+    assert task["evidence"] in source
+    assert task["owner"] == "Mira"
+    assert task["due_date"] == "2026-12-12"
+    assert decision["status"] == "needs_review"
+
+    before_review = client.get(f"/api/projects/{project_id}/handover.md")
+    assert before_review.status_code == 200
+    assert "No approved items yet." in before_review.text
+    assert "Use SQLite" not in before_review.text
+
+    reviewed = client.patch(
+        f"/api/items/{decision['id']}",
+        json={"status": "approved", "verified": True},
+    )
+    assert reviewed.status_code == 200, reviewed.text
+    assert reviewed.json()["status"] == "approved"
+
+    after_review = client.get(f"/api/projects/{project_id}/handover.md")
+    assert after_review.status_code == 200
+    assert "Use SQLite for the local MVP database" in after_review.text
+    assert "document #" in after_review.text
+    assert "evidence:" in after_review.text
+    assert "## Items requiring human review" in after_review.text
+
 def test_rejects_unsupported_file_type(client):
     project_id = create_project(client)
     response = client.post(f"/api/projects/{project_id}/upload", files={"file": ("payload.exe", b"not a document", "application/octet-stream")})
