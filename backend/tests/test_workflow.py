@@ -135,9 +135,9 @@ def test_pdf_and_docx_ingestion(client):
 def test_markdown_upload_preserves_evidence_and_requires_human_approval(client):
     project_id = create_project(client)
     source = (
-        "# Sprint planning\\n\\n"
-        "Decision: We agreed to use SQLite for the local MVP database.\\n"
-        "Task: Assigned to Mira, complete the upload regression tests by 2026-12-12.\\n"
+        "# Sprint planning\n\n"
+        "Decision: We agreed to use SQLite for the local MVP database.\n"
+        "Task: Assigned to Mira, complete the upload regression tests by 2026-12-12.\n"
     )
     uploaded = client.post(
         f"/api/projects/{project_id}/upload",
